@@ -46,6 +46,9 @@ public:
     virtual bool purgeApps();
     virtual bool updateAppsBlocked(const QVector<qint64> &appIdList, App::Action action);
     virtual bool updateAppsTimer(const QVector<qint64> &appIdList, int minutes);
+    virtual bool updateAppsGroup(const QVector<qint64> &appIdList, quint8 groupId, bool enabled);
+    virtual bool addAppsRule(const QVector<qint64> &appIdList, quint16 ruleId);
+    virtual bool updateAppsProxy(const QVector<qint64> &appIdList, quint8 proxyId);
 
     bool walkApps(const std::function<walkAppsCallback> &func) const override;
 
@@ -86,7 +89,13 @@ private:
     bool updateAppBlocked(qint64 appId, App::Action action, bool &isWildcard);
     bool checkAppBlockedChanged(App &app, App::Action action);
 
+    bool updateAppsBatch(const QVector<qint64> &appIdList,
+            const std::function<bool(qint64 appId, bool &isWildcard)> &updateFn);
+
     bool updateAppTimer(qint64 appId, QDateTime scheduleTime, bool &isWildcard);
+    bool updateAppGroup(qint64 appId, quint32 groupBit, bool enabled, bool &isWildcard);
+    bool addAppRule(qint64 appId, quint16 ruleId, bool &isWildcard);
+    bool updateAppProxy(qint64 appId, quint8 proxyId, bool &isWildcard);
 
     bool saveAppBlocked(const App &app);
     bool saveAppTimer(const App &app);

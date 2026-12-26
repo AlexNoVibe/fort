@@ -494,6 +494,64 @@ bool ConfAppManager::updateAppsTimer(const QVector<qint64> &appIdList, int minut
     return ok;
 }
 
+bool ConfAppManager::updateAppsBatch(const QVector<qint64> &appIdList,
+        const std::function<bool(qint64 appId, bool &isWildcard)> &updateFn)
+{
+    bool ok = true;
+    bool isWildcard = (appIdList.size() > 7);
+
+    beginWriteTransaction();
+
+    for (const qint64 appId : appIdList) {
+        if (!updateFn(appId, isWildcard)) {
+            ok = false;
+            break;
+        }
+    }
+
+    endTransaction(ok);
+
+    if (ok) {
+        emitAppUpdated();
+
+        if (isWildcard) {
+            updateDriverConf();
+        } else {
+            updateDriverApps(appIdList);
+        }
+
+        emit appsDriverUpdated(appIdList);
+    }
+
+    return ok;
+}
+
+bool ConfAppManager::updateAppsGroup(
+        const QVector<qint64> &appIdList, quint8 groupId, bool enabled)
+{
+    if (groupId == 0 || groupId > ConfUtil::groupMaxCount())
+        return false;
+
+    const quint32 groupBit = (quint32(1) << (groupId - 1));
+
+    return updateAppsBatch(appIdList, [&](qint64 appId, bool &isWildcard) {
+        return updateAppGroup(appId, groupBit, enabled, isWildcard);
+    });
+}
+
+bool ConfAppManager::addAppsRule(const QVector<qint64> &appIdList, quint16 ruleId)
+{
+    return updateAppsBatch(appIdList,
+            [&](qint64 appId, bool &isWildcard) { return addAppRule(appId, ruleId, isWildcard); });
+}
+
+bool ConfAppManager::updateAppsProxy(const QVector<qint64> &appIdList, quint8 proxyId)
+{
+    return updateAppsBatch(appIdList, [&](qint64 appId, bool &isWildcard) {
+        return updateAppProxy(appId, proxyId, isWildcard);
+    });
+}
+
 bool ConfAppManager::updateAppBlocked(qint64 appId, App::Action action, bool &isWildcard)
 {
     App app;
@@ -544,6 +602,68 @@ bool ConfAppManager::updateAppTimer(qint64 appId, QDateTime scheduleTime, bool &
 
     updateDriverUpdateAppOrConf(app, isWildcard);
 
+    return true;
+}
+
+bool ConfAppManager::updateAppGroup(
+        qint64 appId, quint32 groupBit, bool enabled, bool &isWildcard)
+{
+    App app;
+    if (!loadAppById(app, appId))
+        return true;
+
+    const quint32 newGroups = enabled ? (app.groups | groupBit) : (app.groups & ~groupBit);
+    if (newGroups == app.groups)
+        return true;
+
+    app.groups = newGroups;
+    if (!DbQuery(sqliteDb())
+                    .sql(ConfAppSql::sqlUpdateAppGroups)
+                    .vars({ appId, app.groups })
+                    .executeOk()) {
+        return false;
+    }
+
+    isWildcard = isWildcard || app.isWildcard;
+    return true;
+}
+
+bool ConfAppManager::addAppRule(qint64 appId, quint16 ruleId, bool &isWildcard)
+{
+    App app;
+    if (!loadAppById(app, appId) || app.ruleSet.contains(ruleId))
+        return true;
+
+    if (app.ruleSet.size() >= ConfUtil::ruleSetMaxCount())
+        return true;
+
+    const int orderIndex = app.ruleSet.size();
+    if (!DbQuery(sqliteDb())
+                    .sql(ConfAppSql::sqlInsertAppRule)
+                    .vars({ appId, ruleId, orderIndex })
+                    .executeOk()) {
+        return false;
+    }
+
+    isWildcard = isWildcard || app.isWildcard;
+    return true;
+}
+
+bool ConfAppManager::updateAppProxy(qint64 appId, quint8 proxyId, bool &isWildcard)
+{
+    App app;
+    if (!loadAppById(app, appId) || app.proxyId == proxyId)
+        return true;
+
+    app.proxyId = proxyId;
+    if (!DbQuery(sqliteDb())
+                    .sql(ConfAppSql::sqlUpdateAppProxy)
+                    .vars({ appId, DbVar::nullable(app.proxyId) })
+                    .executeOk()) {
+        return false;
+    }
+
+    isWildcard = isWildcard || app.isWildcard;
     return true;
 }
 
