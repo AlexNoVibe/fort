@@ -2,6 +2,12 @@ name: Build UI (Windows x64)
 
 on:
   workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Branch or ref to build'
+        required: false
+        default: 'ui-quick-menus-group-filters'
+        type: string
 
 jobs:
   build-ui:
@@ -10,6 +16,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.branch || github.ref }}
 
       - name: Setup MSVC
         uses: ilammy/msvc-dev-cmd@v1
@@ -23,14 +31,20 @@ jobs:
           host: 'windows'
           target: 'desktop'
           arch: 'win64_msvc2022_64'
+          cache: 'true'
+
+      - name: Install jom
+        shell: cmd
+        run: choco install jom -y --no-progress
 
       - name: Configure and build UI
         shell: cmd
         run: |
+          set CL=/MP
           mkdir build\build-win10
           cd build\build-win10
           qmake.exe -o Makefile ..\..\src\FortFirewall.pro -spec win32-msvc "CONFIG-=qml_debug" "CONFIG+=release"
-          nmake
+          jom.exe -j %NUMBER_OF_PROCESSORS%
 
       - name: Stage FortFirewall.exe with Qt DLLs
         shell: cmd
