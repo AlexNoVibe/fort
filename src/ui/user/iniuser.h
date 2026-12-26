@@ -421,6 +421,12 @@ public:
 
     static QString connWindowGroup() { return "connWindow"; }
 
+    bool connWindowHideNoGroup() const { return valueBool("connWindow/hideNoGroup"); }
+    void setConnWindowHideNoGroup(bool v) { setValue("connWindow/hideNoGroup", v); }
+
+    quint32 connWindowHiddenGroups() const { return valueUInt("connWindow/hiddenGroups"); }
+    void setConnWindowHiddenGroups(quint32 v) { setValue("connWindow/hiddenGroups", v); }
+
     static QString connHistoryWindowGroup() { return "connHistoryWindow"; }
 
     int connHistoryTrafUnit() const { return valueInt("connHistoryWindow/trafUnit"); }

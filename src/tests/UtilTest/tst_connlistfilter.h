@@ -80,3 +80,30 @@ TEST_F(ConnListFilterTest, reset)
     ASSERT_TRUE(filter.isEmpty());
     ASSERT_TRUE(filter.isMatched(conn));
 }
+
+TEST_F(ConnListFilterTest, groups)
+{
+    ConnListFilter filter;
+    ASSERT_FALSE(filter.hasGroupFilter());
+    ASSERT_TRUE(filter.isGroupMatched(0));
+    ASSERT_TRUE(filter.isGroupMatched(1u << 0));
+
+    filter.setHideNoGroup(true);
+    ASSERT_FALSE(filter.isEmpty());
+    ASSERT_TRUE(filter.hasGroupFilter());
+    ASSERT_FALSE(filter.isGroupMatched(0));
+    ASSERT_TRUE(filter.isGroupMatched(1u << 0));
+
+    filter.setHiddenGroups(1u << 0);
+    ASSERT_FALSE(filter.isGroupMatched(1u << 0));
+    ASSERT_TRUE(filter.isGroupMatched(1u << 1));
+    // Hidden if any of the program's groups is hidden
+    ASSERT_FALSE(filter.isGroupMatched((1u << 0) | (1u << 1)));
+
+    filter.setHideNoGroup(false);
+    filter.setHiddenGroups(0);
+    ASSERT_FALSE(filter.hasGroupFilter());
+    ASSERT_TRUE(filter.isEmpty());
+    ASSERT_TRUE(filter.isGroupMatched(0));
+    ASSERT_TRUE(filter.isGroupMatched(1u << 0));
+}

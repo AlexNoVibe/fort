@@ -94,6 +94,8 @@ protected:
 
     virtual StatConnManager *connManager() const;
 
+    virtual void loadInitialRows() { updateConnIdRange(); }
+
     virtual void fillConnIdRange(qint64 &idMin, qint64 &idMax);
 
     /* The count of the last connections to show, 0: all */

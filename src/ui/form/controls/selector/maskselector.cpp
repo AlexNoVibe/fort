@@ -66,9 +66,43 @@ void MaskSelector::setUncheckedMask(quint32 uncheckedMask)
     resetMenu();
 }
 
+void MaskSelector::setZeroItemChecked(bool checked)
+{
+    if (m_zeroItemChecked == checked)
+        return;
+
+    m_zeroItemChecked = checked;
+
+    resetMenu();
+}
+
+void MaskSelector::setZeroItemEnabled(bool enabled)
+{
+    if (m_zeroItemEnabled == enabled)
+        return;
+
+    m_zeroItemEnabled = enabled;
+
+    if (enabled && !m_cbZeroItem) {
+        m_cbZeroItem = new QCheckBox(m_menu);
+        connect(m_cbZeroItem, &QCheckBox::clicked, this, &MaskSelector::onZeroCheckBoxClicked);
+        m_menuLayout->insertWidget(0, m_cbZeroItem);
+    }
+
+    if (m_cbZeroItem) {
+        m_cbZeroItem->setVisible(enabled);
+    }
+
+    updateMenuEnabled();
+}
+
 void MaskSelector::retranslateUi()
 {
     retranslateMaskText();
+
+    if (m_cbZeroItem) {
+        m_cbZeroItem->setText(zeroItemText());
+    }
 
     m_btListWindow->setToolTip(titleText());
 }
@@ -77,7 +111,7 @@ void MaskSelector::retranslateMaskText()
 {
     QString countText;
 
-    const int count = BitUtil::bitCount(m_mask);
+    const int count = BitUtil::bitCount(m_mask) + (m_zeroItemChecked ? 1 : 0);
     if (count != 0) {
         countText += QString::number(count);
     }
@@ -116,8 +150,12 @@ void MaskSelector::setupUi(WindowCode listWindowCode, const QString &iconPath)
     m_btMenu->setObjectName("btMenu");
 
     m_listLayout = new QVBoxLayout();
+    m_listLayout->setContentsMargins(0, 0, 0, 0);
 
-    m_menu = MenuUtil::createMenuByLayout(m_listLayout, m_btMenu);
+    m_menuLayout = new QVBoxLayout();
+    m_menuLayout->addLayout(m_listLayout);
+
+    m_menu = MenuUtil::createMenuByLayout(m_menuLayout, m_btMenu);
     m_btMenu->setMenu(m_menu);
 
     connect(m_menu, &QMenu::aboutToShow, this, &MaskSelector::updateMenu);
@@ -177,6 +215,10 @@ void MaskSelector::createMenu()
 
 void MaskSelector::updateMenu()
 {
+    if (m_cbZeroItem) {
+        m_cbZeroItem->setChecked(m_zeroItemChecked);
+    }
+
     if (m_listLayout->isEmpty()) {
         createMenu();
     }
@@ -199,7 +241,8 @@ void MaskSelector::updateMenu()
 
 void MaskSelector::updateMenuEnabled()
 {
-    const bool isItemExist = (m_listModel->rowCount() != 0 && listedMask() != 0);
+    const bool isItemExist =
+            m_zeroItemEnabled || (m_listModel->rowCount() != 0 && listedMask() != 0);
 
     m_btMenu->setEnabled(isItemExist);
 }
@@ -212,6 +255,15 @@ void MaskSelector::onCheckBoxClicked()
 
     setIdMask(m_mask, id, state == Qt::Checked);
     setIdMask(m_uncheckedMask, id, isTristate() && state == Qt::Unchecked);
+
+    emit maskChanged();
+
+    retranslateMaskText();
+}
+
+void MaskSelector::onZeroCheckBoxClicked()
+{
+    m_zeroItemChecked = m_cbZeroItem->isChecked();
 
     emit maskChanged();
 

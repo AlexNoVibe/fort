@@ -65,12 +65,13 @@ void AppListModel::setFilterValue(FilterFlag v, Qt::CheckState checkState)
     resetLater();
 }
 
-void AppListModel::setFilterGroups(quint32 v)
+void AppListModel::setFilterGroups(quint32 v, bool noGroup)
 {
-    if (m_filterGroups == v)
+    if (m_filterGroups == v && m_filterNoGroup == noGroup)
         return;
 
     m_filterGroups = v;
+    m_filterNoGroup = noGroup;
     emit filtersChanged();
 
     resetLater();
@@ -81,7 +82,7 @@ void AppListModel::clearFilters()
     m_filterValues = FilterNone;
     m_obsoleteAppIds.clear();
 
-    setFilterGroups(0);
+    setFilterGroups(0, false);
     setFilters(FilterNone);
 }
 
@@ -342,9 +343,7 @@ QString AppListModel::sqlWhere() const
         addSqlObsoleteFilter(list);
     }
 
-    if (filterGroups() != 0) {
-        list << QString("(t.groups_mask & %1) <> 0").arg(filterGroups());
-    }
+    addSqlGroupsFilter(list);
 
     if (!list.isEmpty()) {
         sql += QLatin1String(sql.isEmpty() ? " WHERE " : " AND ") + list.join(" AND ");
@@ -442,6 +441,20 @@ void AppListModel::addSqlObsoleteFilter(QStringList &list) const
         return;
 
     addSqlFilter(list, "(t.app_id IN (" + m_obsoleteAppIds + "))", FilterObsolete);
+}
+
+void AppListModel::addSqlGroupsFilter(QStringList &list) const
+{
+    if (filterGroups() == 0 && !filterNoGroup())
+        return;
+
+    if (filterGroups() == 0) {
+        list << QStringLiteral("t.groups_mask = 0");
+        return;
+    }
+
+    const auto maskCond = QString("(t.groups_mask & %1) <> 0").arg(filterGroups());
+    list << (filterNoGroup() ? QString("(%1 OR t.groups_mask = 0)").arg(maskCond) : maskCond);
 }
 
 void AppListModel::updateObsoleteAppIds(bool enabled)

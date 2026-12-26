@@ -9,6 +9,7 @@
 #include <QToolButton>
 #include <QVBoxLayout>
 
+#include <conf/confappmanager.h>
 #include <conf/confmanager.h>
 #include <conf/firewallconf.h>
 #include <form/controls/appinforow.h>
@@ -20,7 +21,9 @@
 #include <fortglobal.h>
 #include <manager/windowmanager.h>
 #include <model/connsearchmodel.h>
+#include <model/grouplistmodel.h>
 #include <user/iniuser.h>
+#include <util/conf/confutil.h>
 #include <util/iconcache.h>
 #include <util/net/actionrange.h>
 
@@ -33,11 +36,31 @@ namespace {
 
 inline constexpr auto iconSize = QSize(16, 16);
 
+quint32 existingGroupsMask()
+{
+    quint32 mask = 0;
+
+    const auto groupsModel = groupListModel();
+    const int count = qMin(groupsModel->rowCount(), ConfUtil::groupMaxCount());
+
+    for (int row = 0; row < count; ++row) {
+        const auto &groupRow = groupsModel->groupRowAt(row);
+        if (groupRow.groupId > 0 && groupRow.groupId <= ConfUtil::groupMaxCount()) {
+            mask |= (quint32(1) << (groupRow.groupId - 1));
+        }
+    }
+
+    return mask;
+}
+
 }
 
 ConnectionsWindow::ConnectionsWindow(QWidget *parent) :
     ConnectionsWindow(new ConnSearchModel(), parent, {})
 {
+    restoreIniGroupFilter();
+    setupGroupFilterConnections();
+
     initialize();
 
     setupFormWindow(iniUser());
@@ -115,6 +138,11 @@ void ConnectionsWindow::hideEditing()
     m_actRemoveAppConns->setVisible(false);
 
     disconnect(m_connListView, &TableView::doubleClicked, addProgramAction(), &QAction::trigger);
+}
+
+void ConnectionsWindow::hideGroupFilter()
+{
+    m_filterArea->hideGroupFilter();
 }
 
 void ConnectionsWindow::hideClearAll()
@@ -353,6 +381,31 @@ void ConnectionsWindow::setupFilter()
             [&] { connListModel()->setConnsLimit(m_filterArea->connsLimit()); });
     connect(m_filterArea, &ConnFilterArea::filterChanged, this,
             [&] { connListModel()->setConnFilter(m_filterArea->filter()); });
+}
+
+void ConnectionsWindow::restoreIniGroupFilter()
+{
+    const auto &ini = iniUser();
+    const quint32 hiddenGroups = ini.connWindowHiddenGroups() & existingGroupsMask();
+    const bool hideNoGroup = ini.connWindowHideNoGroup();
+
+    m_filterArea->setGroupFilter(hiddenGroups, hideNoGroup);
+    connListModel()->resetConnFilter(m_filterArea->filter());
+}
+
+void ConnectionsWindow::setupGroupFilterConnections()
+{
+    connect(m_filterArea, &ConnFilterArea::groupFilterChanged, this, [&] {
+        auto &ini = iniUser();
+        ini.setConnWindowHiddenGroups(m_filterArea->hiddenGroups());
+        ini.setConnWindowHideNoGroup(m_filterArea->hideNoGroup());
+        confManager()->saveIniUser();
+    });
+
+    connect(confAppManager(), &ConfAppManager::appsChanged, connListModel(),
+            &ConnSearchModel::refreshAppGroups);
+    connect(confAppManager(), &ConfAppManager::appUpdated, connListModel(),
+            &ConnSearchModel::refreshAppGroups);
 }
 
 void ConnectionsWindow::setupConnsCount()

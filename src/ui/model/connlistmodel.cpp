@@ -286,7 +286,7 @@ void ConnListModel::initialize()
     connect(connManager(), &StatConnManager::connHostsChanged, this,
             &ConnListModel::updateConnHosts);
 
-    updateConnIdRange();
+    loadInitialRows();
 }
 
 int ConnListModel::columnCount(const QModelIndex & /*parent*/) const

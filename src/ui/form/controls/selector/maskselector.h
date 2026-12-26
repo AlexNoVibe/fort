@@ -7,6 +7,7 @@
 
 QT_FORWARD_DECLARE_CLASS(QAbstractItemModel)
 QT_FORWARD_DECLARE_CLASS(QBoxLayout)
+QT_FORWARD_DECLARE_CLASS(QCheckBox)
 QT_FORWARD_DECLARE_CLASS(QMenu)
 QT_FORWARD_DECLARE_CLASS(QToolButton)
 
@@ -36,6 +37,9 @@ public:
     quint32 uncheckedMask() const { return m_uncheckedMask; }
     void setUncheckedMask(quint32 uncheckedMask);
 
+    bool isZeroItemChecked() const { return m_zeroItemChecked; }
+    void setZeroItemChecked(bool checked);
+
     virtual void retranslateUi();
 
 signals:
@@ -47,7 +51,10 @@ protected:
 
     void setMaxCount(int maxCount) { m_maxCount = maxCount; }
 
+    void setZeroItemEnabled(bool enabled);
+
     virtual QString titleText() const = 0;
+    virtual QString zeroItemText() const { return {}; }
     virtual MaskSelectorItem itemAt(int row) const = 0;
 
     // The ids of the items the menu lists
@@ -71,9 +78,12 @@ private:
     void updateMenuEnabled();
 
     void onCheckBoxClicked();
+    void onZeroCheckBoxClicked();
 
 private:
     bool m_isTristate = false;
+    bool m_zeroItemEnabled = false;
+    bool m_zeroItemChecked = false;
 
     int m_maxCount = 0;
 
@@ -82,7 +92,9 @@ private:
 
     QAbstractItemModel *m_listModel = nullptr;
 
+    QBoxLayout *m_menuLayout = nullptr;
     QBoxLayout *m_listLayout = nullptr;
+    QCheckBox *m_cbZeroItem = nullptr;
     QMenu *m_menu = nullptr;
     PushButton *m_btMenu = nullptr;
     QToolButton *m_btListWindow = nullptr;

@@ -63,9 +63,13 @@ public:
     void setFilterValue(FilterFlag v, Qt::CheckState checkState);
 
     quint32 filterGroups() const { return m_filterGroups; }
-    void setFilterGroups(quint32 v);
+    bool filterNoGroup() const { return m_filterNoGroup; }
+    void setFilterGroups(quint32 v, bool noGroup = false);
 
-    bool hasFilters() const { return m_filters != FilterNone || m_filterGroups != 0; }
+    bool hasFilters() const
+    {
+        return m_filters != FilterNone || m_filterGroups != 0 || m_filterNoGroup;
+    }
 
     void clearFilters();
 
@@ -103,6 +107,7 @@ protected:
 
     void addSqlFilter(QStringList &list, const QString &name, FilterFlag flag) const;
     void addSqlObsoleteFilter(QStringList &list) const;
+    void addSqlGroupsFilter(QStringList &list) const;
 
 private:
     void updateObsoleteAppIds(bool enabled);
@@ -115,6 +120,8 @@ private:
     AppListModelData appDataAt(const QModelIndex &index, int role = Qt::DisplayRole) const;
 
 private:
+    bool m_filterNoGroup = false;
+
     SortState m_sortState = SortNone;
 
     FilterFlags m_filters = FilterNone;

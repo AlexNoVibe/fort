@@ -13,6 +13,8 @@
 #include "connlistmodel.h"
 #include "connrowcomparator.h"
 
+class ConnTextMatcher;
+
 class ConnSearchModel : public ConnListModel
 {
     Q_OBJECT
@@ -28,6 +30,7 @@ public:
 
     const ConnListFilter &connFilter() const { return m_connFilter; }
     void setConnFilter(const ConnListFilter &filter);
+    void resetConnFilter(const ConnListFilter &filter);
 
     /* The count of the last (matched) connections to show, 0: all */
     int connsLimit() const { return m_connsLimit; }
@@ -62,6 +65,7 @@ signals:
 
 public slots:
     void updateSearchLater();
+    void refreshAppGroups();
 
 protected slots:
     void updateConnIdRange() override;
@@ -77,6 +81,8 @@ protected:
 
     /* Reset the model and load the matched rows */
     virtual void startSearch();
+
+    void loadInitialRows() override;
 
     /* The connections loaded at once */
     static constexpr int connsBatchCount = 5000;
@@ -131,6 +137,11 @@ private:
     /* The applied limit, else the maximum */
     int foundConnsLimit() const;
 
+    void loadAppGroups();
+    void clearAppGroups();
+    quint32 appGroups(const ConnRow &connRow) const;
+    bool isConnMatched(const ConnRow &connRow, ConnTextMatcher &textMatcher) const;
+
     QString sqlSearch(bool isBefore) const;
     void loadConnRowsBySql(
             const QString &sql, qint64 connId, int count, QVector<ConnRow> &connRows);
@@ -168,6 +179,8 @@ private:
     void changePersistentRows(const QVector<int> &oldIndexes);
 
 private:
+    bool m_appGroupsLoaded = false;
+
     ConnListFilter m_connFilter;
     ConnListFilter m_appliedConnFilter;
 
@@ -182,6 +195,8 @@ private:
     TextMatcher m_textMatcher;
 
     QHash<qint64, QString> m_appPaths; // by app_id-s of the loaded rows
+    QHash<qint64, quint32> m_appGroupsById; // by conf_app_id while group filtering
+    QHash<QString, quint32> m_appGroupsByPath; // fallback for non-wildcard apps
 
     QVector<ConnRow> m_connRows; // matched, ascending by conn_id
     SortedIndexes m_sortedIndexes; // of m_connRows by the rows, when sorted by another column

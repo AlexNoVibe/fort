@@ -1,0 +1,46 @@
+name: Build UI (Windows x64)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build-ui:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: amd64
+
+      - name: Install Qt 6 (MSVC 2022 x64)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_msvc2022_64'
+
+      - name: Configure and build UI
+        shell: cmd
+        run: |
+          mkdir build\build-win10
+          cd build\build-win10
+          qmake.exe -o Makefile ..\..\src\FortFirewall.pro -spec win32-msvc "CONFIG-=qml_debug" "CONFIG+=release"
+          nmake
+
+      - name: Stage FortFirewall.exe with Qt DLLs
+        shell: cmd
+        run: |
+          mkdir dist
+          copy build\build-win10\ui_bin\FortFirewall.exe dist\
+          windeployqt.exe --release --no-translations --no-opengl-sw --no-system-d3d-compiler dist\FortFirewall.exe
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FortFirewall-win10-ui
+          path: dist/

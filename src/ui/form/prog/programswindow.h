@@ -1,10 +1,13 @@
 #ifndef PROGRAMSWINDOW_H
 #define PROGRAMSWINDOW_H
 
+#include <utility>
+
 #include <conf/app.h>
 #include <form/controls/formwindow.h>
 
 QT_FORWARD_DECLARE_CLASS(QMenu)
+QT_FORWARD_DECLARE_CLASS(QVBoxLayout)
 
 class AppInfoRow;
 class AppListModel;
@@ -17,6 +20,7 @@ class SearchField;
 class TableView;
 
 struct AppRow;
+struct GroupRow;
 
 class ProgramsWindow : public FormWindow
 {
@@ -64,6 +68,16 @@ private:
     void setupEditMenuMiscActions(QMenu *menu);
     void setupEditMenuConnections();
     void setupTimerMenuActions();
+    void setupGroupsMenu(QMenu *menu);
+    void updateGroupsMenu();
+    std::pair<quint32, quint32> selectedAppsGroupsMasks(const QVector<qint64> &appIdList) const;
+    QCheckBox *createGroupMenuCheckBox(const QVector<qint64> &appIdList, const GroupRow &groupRow,
+            std::pair<quint32, quint32> masks);
+    void selectRuleForSelectedApps();
+    void setupProxyMenu(QMenu *menu);
+    void updateProxyMenu();
+    int selectedAppsCommonProxyId(const QVector<qint64> &appIdList) const;
+    void addProxyMenuAction(const QString &text, quint8 proxyId, int commonProxyId);
     void setupEditSearch();
     void setupFilter();
     void setupFilterCheckBoxes();
@@ -115,6 +129,11 @@ private:
 
     QMenu *m_timerMenu = nullptr;
     QActionGroup *m_timerMenuActions = nullptr;
+    QMenu *m_groupsMenu = nullptr;
+    QVBoxLayout *m_groupsMenuLayout = nullptr;
+    QAction *m_actSelectRule = nullptr;
+    QMenu *m_proxyMenu = nullptr;
+    QActionGroup *m_proxyMenuActions = nullptr;
     QAction *m_actAllowApp = nullptr;
     QAction *m_actBlockApp = nullptr;
     QAction *m_actAskApp = nullptr;

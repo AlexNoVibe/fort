@@ -44,6 +44,7 @@ protected:
     void restoreIniConnListHeader();
 
     void hideEditing();
+    void hideGroupFilter();
     void hideClearAll();
     void hideFilter();
     void hideAutoScroll();
@@ -84,6 +85,8 @@ private:
     QLayout *setupHeader();
     void setupHeaderConnections();
     void setupFilter();
+    void restoreIniGroupFilter();
+    void setupGroupFilterConnections();
     void setupConnsCount();
     void updateConnsCount();
     void setupAutoScroll();

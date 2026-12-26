@@ -6,9 +6,14 @@
 #include <sqlite/dbvar.h>
 #include <sqlite/sqlitestmt.h>
 
+#include <conf/app.h>
+#include <conf/confappmanager.h>
+#include <fortglobal.h>
 #include <stat/statsql.h>
 
 #include "conntextmatcher.h"
+
+using namespace Fort;
 
 ConnSearchModel::ConnSearchModel(QObject *parent) :
     ConnListModel(parent), m_searchTimer(TriggerTimer::SearchInterval)
@@ -41,6 +46,13 @@ void ConnSearchModel::setConnFilter(const ConnListFilter &filter)
     m_connFilter = filter;
 
     updateSearchLater();
+}
+
+void ConnSearchModel::resetConnFilter(const ConnListFilter &filter)
+{
+    m_connFilter = filter;
+
+    applyFilters();
 }
 
 void ConnSearchModel::setConnsLimit(int v)
@@ -77,6 +89,15 @@ void ConnSearchModel::changeSort(int column, Qt::SortOrder order)
 void ConnSearchModel::updateSearchLater()
 {
     m_searchTimer.startTrigger();
+}
+
+void ConnSearchModel::refreshAppGroups()
+{
+    if (!m_connFilter.hasGroupFilter())
+        return;
+
+    loadAppGroups();
+    updateSearchLater();
 }
 
 void ConnSearchModel::updateConnIdRange()
@@ -203,6 +224,16 @@ void ConnSearchModel::startSearch()
     reset();
 }
 
+void ConnSearchModel::loadInitialRows()
+{
+    if (m_appliedConnFilter.hasGroupFilter()) {
+        startSearch();
+        return;
+    }
+
+    ConnListModel::loadInitialRows();
+}
+
 const ConnApp *ConnSearchModel::searchApp() const
 {
     const ConnApp &app = m_appliedConnFilter.app();
@@ -285,6 +316,63 @@ void ConnSearchModel::applyFilters()
     m_textMatcher.setFilter(m_textFilter);
     m_appliedConnFilter = m_connFilter;
     m_appliedConnsLimit = m_connsLimit;
+
+    if (m_appliedConnFilter.hasGroupFilter()) {
+        if (!m_appGroupsLoaded) {
+            loadAppGroups();
+        }
+    } else {
+        clearAppGroups();
+    }
+}
+
+void ConnSearchModel::loadAppGroups()
+{
+    m_appGroupsById.clear();
+    m_appGroupsByPath.clear();
+    m_appGroupsLoaded = true;
+
+    confAppManager()->walkApps([&](App &app) {
+        if (app.groups == 0)
+            return true;
+
+        m_appGroupsById.insert(app.appId, app.groups);
+        if (!app.isWildcard && !app.appPath.isEmpty()) {
+            m_appGroupsByPath.insert(app.appPath, app.groups);
+        }
+        return true;
+    });
+}
+
+void ConnSearchModel::clearAppGroups()
+{
+    m_appGroupsById.clear();
+    m_appGroupsByPath.clear();
+    m_appGroupsLoaded = false;
+}
+
+quint32 ConnSearchModel::appGroups(const ConnRow &connRow) const
+{
+    if (connRow.confAppId != 0) {
+        const auto it = m_appGroupsById.constFind(connRow.confAppId);
+        if (it != m_appGroupsById.constEnd())
+            return it.value();
+    }
+
+    return m_appGroupsByPath.value(connRow.appPath, 0);
+}
+
+bool ConnSearchModel::isConnMatched(const ConnRow &connRow, ConnTextMatcher &textMatcher) const
+{
+    if (!m_appliedConnFilter.isMatched(connRow))
+        return false;
+
+    if (m_appliedConnFilter.hasGroupFilter()
+            && !m_appliedConnFilter.isGroupMatched(appGroups(connRow))) {
+        return false;
+    }
+
+    return textMatcher.isConnMatched(connRow);
 }
 
 QVector<ConnRow> ConnSearchModel::matchedConnRows(const QVector<ConnRow> &connRows) const
@@ -296,7 +384,7 @@ QVector<ConnRow> ConnSearchModel::matchedConnRows(const QVector<ConnRow> &connRo
     ConnTextMatcher textMatcher(m_textMatcher);
 
     for (const auto &connRow : connRows) {
-        if (m_appliedConnFilter.isMatched(connRow) && textMatcher.isConnMatched(connRow)) {
+        if (isConnMatched(connRow, textMatcher)) {
             matchedRows.append(connRow);
         }
     }
